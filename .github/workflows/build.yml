@@ -92,7 +92,13 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { path: apps, pattern: "{iphone,android}", merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { path: shots, pattern: "shots-*", merge-multiple: true }
+      - name: Name the test screenshots clearly
+        run: |
+          mkdir -p shots; cd shots
+          for f in *.png; do [ -f "$f" ] && mv "$f" "../apps/test-screenshot-$f"; done; ls -la ../apps
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "friends-only-$GITHUB_RUN_NUMBER" apps/* --target "$GITHUB_SHA" --title "Friends Only, build $GITHUB_RUN_NUMBER" --notes "iPhone is the .ipa file, Pixel is the .apk file. Steps are in the README."
+        run: gh release create "friends-only-$GITHUB_RUN_NUMBER" apps/* --target "$GITHUB_SHA" --title "Friends Only, build $GITHUB_RUN_NUMBER" --notes "Pixel: download FriendsOnly.apk. iPhone: download FriendsOnly.ipa on a computer and install it with Sideloadly. The steps are in the README. The screenshots are from the automatic launch test, before anyone signs in."
