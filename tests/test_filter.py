@@ -110,6 +110,13 @@ def run(pw):
     b, c, p = session(pw, app=True); p.goto(IG + "/?variant=following"); p.wait_for_timeout(600)
     check("Instagram's bottom bar hidden, top bar stays", not shown(p, ".bar") and shown(p, "#logo")); b.close()
 
+    for app in (True, False):
+        b, c, p = session(pw, app=app, storage=["signedOut"]); p.goto(IG + "/"); p.wait_for_timeout(700)
+        check(f"signed out, {'app' if app else 'browser'}: no Open Instagram button, Log in stays", not shown(p, "#openapp") and shown(p, "#login") and shown(p, "#landing"))
+        if app: check("signed out, app: Instagram's bottom bar gone", not shown(p, ".bar"))
+        else: check("signed out, browser: bar keeps Home, Messages, Profile, evenly spaced", (lambda x: len(x) == 3 and abs((x[1]-x[0])-(x[2]-x[1])) < 2)(p.evaluate("[...document.querySelectorAll('.bar.inner a')].filter(a=>a.getClientRects().length).map(a=>a.getBoundingClientRect().x)")))
+        b.close()
+
     print("- options")
     b, c, p = session(pw, script=SCRIPT.replace("stories: false", "stories: true").replace("search: false", "search: true").replace("FEED_OF = 'following'", "FEED_OF = 'favorites'"))
     p.goto(IG + "/"); p.wait_for_timeout(700)

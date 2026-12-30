@@ -16,6 +16,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -73,7 +74,7 @@ class MainActivity : AppCompatActivity() {
             if (item.itemId == R.id.more) { showMore(); false } else { show(item.itemId); true }
         }
         // Tapping the tab you are already on takes you back to its first page.
-        tabs.setOnItemReselectedListener { page().let { it.web.loadUrl(it.home) } }
+        tabs.setOnItemReselectedListener { go(page()) }
         retry.setOnClickListener { reload() }
 
         onBackPressedDispatcher.addCallback(this) {
@@ -124,20 +125,25 @@ class MainActivity : AppCompatActivity() {
         retry.visibility = if (now.failed) View.VISIBLE else View.GONE
         // Signing in on one tab signs in the other: reload if that changed since this page loaded.
         val before = now.loadedSignedIn
-        if (before != null && before != signedIn()) now.web.loadUrl(now.home)
+        if (before != null && before != signedIn()) go(now)
     }
 
     private fun signedIn() = CookieManager.getInstance().getCookie(SITE).orEmpty()
         .split(";").any { it.trim().startsWith("sessionid=") && it.trim() != "sessionid=" }
 
-    private fun reload() = page().let { if (it.web.url == null) it.web.loadUrl(it.home) else it.web.reload() }
+    private fun go(page: Page, address: String = page.home) {
+        if (page.failed) { page.failed = false; if (pages[shown] === page) retry.visibility = View.GONE } // shown again once it has loaded
+        page.web.loadUrl(address)
+    }
+
+    private fun reload() = page().let { if (it.failed || it.web.url == null) go(it) else it.web.reload() }
 
     private fun showMore() {
         val choices = arrayOf("Notifications", "Instagram settings", "Reload", "Sign out on this phone")
         AlertDialog.Builder(this).setItems(choices) { _, which ->
             when (which) {
-                0 -> page().web.loadUrl("$SITE/notifications/")
-                1 -> page().web.loadUrl("$SITE/accounts/edit/")
+                0 -> go(page(), "$SITE/notifications/")
+                1 -> go(page(), "$SITE/accounts/edit/")
                 2 -> reload()
                 3 -> confirmSignOut()
             }
@@ -149,7 +155,7 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Sign out") { _, _ ->
                 WebStorage.getInstance().deleteAllData()
-                CookieManager.getInstance().removeAllCookies { pages.values.forEach { it.web.loadUrl(it.home) } }
+                CookieManager.getInstance().removeAllCookies { pages.values.forEach { go(it) } }
             }.show()
     }
 
@@ -180,10 +186,19 @@ class MainActivity : AppCompatActivity() {
             return true
         }
 
-        override fun onPageStarted(view: WebView, url: String, icon: android.graphics.Bitmap?) { page.failed = false }
-
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame) page.failed = true
+            if (request.isForMainFrame) failed(view)
+        }
+
+        /** "Too many requests" and server errors often come as an empty page: offer a retry instead. */
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+            if (request.isForMainFrame && (response.statusCode == 429 || response.statusCode >= 500)) failed(view)
+        }
+
+        private fun failed(view: WebView) {
+            page.failed = true
+            view.visibility = View.GONE
+            if (pages[shown] === page) retry.visibility = View.VISIBLE
         }
 
         override fun onPageFinished(view: WebView, url: String) {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Friends Only
 // @namespace    friends-only
-// @version      1.0.1
+// @version      1.1.0
 // @description  Instagram with only your messages and posts from people you follow.
 // @match        https://www.instagram.com/*
 // @run-at       document-start
@@ -98,11 +98,13 @@
   // ==== 2. Things that can be hidden by their link alone
 
   const STORY = '[aria-label^="Story by" i]:not(article *)';
+  const REELS = 'a[href="/reels/"], a[href^="/reels/?"]';
+  const EXPLORE = 'a[href="/explore/"], a[href^="/explore/?"]';
   const css = `
     [data-fo-hide] { display: none !important; }
-    a[href="/reels/"], a[href="/explore/people/"],
+    ${REELS}, a[href="/explore/people/"],
     a[href^="instagram://"], a[href*="apps.apple.com"][href*="389801252"] { display: none !important; }
-    ${SHOW.search ? '' : 'a[href="/explore/"] { display: none !important; }'}
+    ${SHOW.search ? '' : `${EXPLORE} { display: none !important; }`}
     ${SHOW.stories ? '' : `html[data-fo-home] [data-pagelet="story_tray"],
     html[data-fo-home] ${STORY} { display: none !important; }`}
     /* "Suggested posts" ends the feed: it and everything after it goes, including
@@ -152,7 +154,7 @@
   function blockAround(el) {
     let box = el;
     while (box.parentElement && !/^(MAIN|SECTION|BODY)$/.test(box.parentElement.tagName)
-      && !box.parentElement.querySelector('article, a[href="/"], a[href="/direct/inbox/"]')) box = box.parentElement;
+      && !box.parentElement.querySelector(`article, ${HOME}, a[href^="/direct/"]`)) box = box.parentElement;
     return box;
   }
 
@@ -180,18 +182,22 @@
 
   // ==== 5. Instagram's own bottom bar
 
+  const HOME = 'a[href="/"], a[href^="/?"]';
   function checkBar() {
-    const inbox = [...document.querySelectorAll('a[href="/direct/inbox/"]')];
-    for (const link of inbox) {
-      let row = link.parentElement;
-      while (row && row !== document.body && !row.querySelector('a[href="/"], a[href^="/?"]')) row = row.parentElement;
-      if (!row || row === document.body) continue;
-      let bar = row;
-      while (bar && bar !== document.body && getComputedStyle(bar).position !== 'fixed') bar = bar.parentElement;
-      if (!bar || bar === document.body || bar.getBoundingClientRect().top < innerHeight / 2) continue;
+    for (const link of document.querySelectorAll(HOME)) {
+      // The bar is the outermost thing around the Home button that is pinned to the bottom edge.
+      let bar = null;
+      for (let n = link.parentElement; n && n !== document.body; n = n.parentElement) {
+        const r = n.getBoundingClientRect();
+        if (r.height > 130 || (r.height && r.top < innerHeight / 2)) break;
+        if (/fixed|sticky/.test(getComputedStyle(n).position)) bar = n;
+      }
+      if (!bar) continue;
       if (IN_APP) { hide(bar); continue; }
       // In Safari the bar stays; the empty slots of the hidden buttons go, so the rest space evenly.
-      for (const gone of row.querySelectorAll(SHOW.search ? 'a[href="/reels/"]' : 'a[href="/reels/"], a[href="/explore/"]')) {
+      let row = link.parentElement;
+      while (row !== bar && row.querySelectorAll('a[href]').length < 3) row = row.parentElement;
+      for (const gone of row.querySelectorAll(REELS + (SHOW.search ? '' : ', ' + EXPLORE))) {
         let slot = gone;
         while (slot.parentElement !== row && slot.parentElement.querySelectorAll('a[href]').length === 1) slot = slot.parentElement;
         hide(slot);
@@ -239,13 +245,14 @@
     const home = path === '/';
     const posts = new Set();
     const added = new Set();
+    const inPosts = new Set();
     for (const c of changes) {
       const nodes = c.type === 'characterData' ? [c.target.parentElement] : c.addedNodes;
       for (let n of nodes) {
         if (n && n.nodeType === Node.TEXT_NODE) n = n.parentElement;
         if (!n || n.nodeType !== Node.ELEMENT_NODE || !n.isConnected) continue;
         const post = n.closest('article');
-        if (post) posts.add(post);
+        if (post) { posts.add(post); inPosts.add(n); }
         else { added.add(n); for (const a of n.querySelectorAll('article')) posts.add(a); }
       }
     }
@@ -260,6 +267,8 @@
         checkAppPrompt(leaf);
       }
     }
+    // Instagram wraps its signed-out page in a "post" too, "Open Instagram" button included.
+    for (const n of inPosts) for (const leaf of leaves(n)) checkAppPrompt(leaf);
     if (added.size) checkBar();
   }
 

@@ -50,7 +50,7 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
             webView.scrollView.refreshControl = control
         }
 
-        errorButton.setTitle("Can't reach Instagram. Tap to try again.", for: .normal)
+        errorButton.setTitle("Instagram isn't answering. Tap to try again.", for: .normal)
         errorButton.addTarget(self, action: #selector(retry), for: .touchUpInside)
         errorButton.isHidden = true
 
@@ -149,6 +149,21 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         let code = (error as NSError).code
         if code == NSURLErrorCancelled || code == 102 { return } // replaced by another page, or opened in the Safari sheet
+        showError()
+    }
+
+    /// "Too many requests" and server errors often come as an empty page: offer a retry instead.
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        let status = (response.response as? HTTPURLResponse)?.statusCode ?? 200
+        guard response.isForMainFrame, status == 429 || status >= 500 else {
+            decisionHandler(.allow)
+            return
+        }
+        decisionHandler(.cancel)
+        showError()
+    }
+
+    private func showError() {
         webView.isHidden = true
         errorButton.isHidden = false
     }

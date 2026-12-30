@@ -19,7 +19,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:text="Can't reach Instagram. Tap to try again."
+            android:text="Instagram isn\'t answering. Tap to try again."
             android:visibility="gone" />
     </FrameLayout>
 
