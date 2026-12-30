@@ -1,0 +1,7 @@
+<resources>
+    <color name="page">#000000</color>
+    <color name="brand">#7FD1C2</color>
+    <color name="brand_soft">#1B4F4C</color>
+    <color name="brand_ink">#CFF1EA</color>
+    <bool name="light">false</bool>
+</resources>

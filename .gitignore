@@ -1,0 +1,10 @@
+app/Generated/
+app/*.xcodeproj/
+app/build/
+app/out/
+app/friends-only.user.js
+android/.gradle/
+android/**/build/
+android/app/src/main/assets/
+*.apk
+*.ipa

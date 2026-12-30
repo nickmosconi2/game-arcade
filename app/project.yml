@@ -1,0 +1,45 @@
+# GitHub's Mac turns this into an Xcode project (XcodeGen) and builds it.
+name: FriendsOnly
+options:
+  bundleIdPrefix: com.nick.friendsonly
+  deploymentTarget:
+    iOS: "16.4"
+targets:
+  FriendsOnly:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Assets.xcassets
+      - path: friends-only.user.js
+        buildPhase: resources
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: Friends Only
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        FilterURL: $(FILTER_URL)
+        CFBundleURLTypes:
+          - CFBundleURLName: friendsonly
+            CFBundleURLSchemes: [friendsonly]
+        NSCameraUsageDescription: To take a photo or video you send in a message.
+        NSMicrophoneUsageDescription: To record a voice message.
+        NSPhotoLibraryUsageDescription: To pick a photo or video you send in a message.
+        NSPhotoLibraryAddUsageDescription: To save a photo you choose to keep.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nick.friendsonly
+        PRODUCT_NAME: FriendsOnly
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        FILTER_URL: ""
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""

@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Instagram (test model)</title>
+<style nonce="n">body{margin:0;font:15px system-ui;padding-bottom:50px}article{border-bottom:1px solid #ddd;padding:12px}.pic{display:block;width:100%;height:220px;background:#9bb}
+.bar{position:fixed;left:0;right:0;bottom:0;height:50px;background:#fff;border-top:1px solid #ccc}.row{display:flex;justify-content:space-evenly}.row a{display:flex;width:48px;height:48px;align-items:center;justify-content:center}
+.player{position:fixed;inset:0;overflow-y:auto;background:#000;z-index:9}.player video{display:block;width:100%;height:100vh}</style></head><body><div id="root"></div>
+<script nonce="n">
+/* A stand-in for Instagram's phone website: a single-page app with random class names. Made-up accounts. */
+const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content; };
+window.__doc = Math.random(); window.__loads = 0; window.__playerMoved = 0;
+const TABS = [['/', 'Home'], ['/explore/', 'Explore'], ['/reels/', 'Reels'], ['/direct/inbox/', 'Messages'], ['/me/', 'Profile']];
+const bar = () => `<div class="bar"><div class="row">${TABS.map(([h, l]) => `<div class="slot"><div><span><a data-spa href="${h}" aria-label="${l}">${l[0]}</a></span></div></div>`).join('')}</div></div>`;
+const top_ = () => `<div class="topbar" style="position:fixed;top:0;left:0;right:0;height:44px;background:#eee;z-index:3"><a data-spa id="logo" href="/">Instagram</a> <a data-spa href="/notifications/" id="heart">hearts</a> <a href="/direct/inbox/" data-spa id="topdm">dm</a></div><div style="height:44px"></div>`;
+const post = (id, o = {}) => `<article id="${id}"><div><div><img alt="${id}'s profile picture" width="32" height="32"><span><a data-spa href="/${id}/">${id}</a></span>${o.follow ? '<div role="button"><div>Follow</div></div>' : ''}</div>${o.label !== undefined ? `<span id="${id}-label">${o.label}</span>` : ''}</div>
+ ${o.video ? '<video style="width:100%;height:300px" muted></video>' : `<img class="pic" alt="Photo by ${id}">`}${o.cta || ''}<div><span>${o.caption || 'hello'}</span></div>${o.after || ''}</article>`;
+const views = {
+  '/': () => {
+    const v = new URLSearchParams(location.search).get('variant');
+    const feed = v === 'following' || v === 'favorites'
+      ? post('ana', { caption: 'beach day' }) + post('ben', { video: 1, caption: 'my reel' })
+      : post('ALGORITHM', {});
+    return top_() + `<main><div id="col"><div id="trayouter"><div data-pagelet="x"><ul><li><div role="button" aria-label="Story by ana, not seen">ana</div></li><li><div role="button" aria-label="Story by ben, not seen">ben</div></li></ul></div></div>
+     <div id="feed">${feed}
+     ${post('adOne', { label: 'Sponsored' })}${post('adTwo', { label: 'Sponsored · Shoes' })}
+     ${post('adThree', { cta: '<a href="https://l.instagram.com/?u=https%3A%2F%2Fshoes.example"><div>Shop now</div></a>' })}
+     ${post('sugOne', { label: 'Suggested for you' })}${post('stranger', { follow: 1 })}
+     <div id="people"><div><div><span>Suggested for you</span></div><a data-spa href="/explore/people/">See all</a></div><div>x1 <button>Follow</button></div></div>
+     <div id="reelsrow"><h3>Suggested reels</h3><a data-spa href="/reels/AAA/">r</a></div>
+     ${post('cara', { caption: 'Sponsored by my mom lol' })}
+     ${post('dev', { caption: 'suggested', after: '<div role="button">Follow</div>' })}
+     ${post('eve', { after: '<a data-spa id="tag" href="/explore/tags/cats/">#cats</a>' })}
+     ${post('lateAd', { label: '' })}
+     </div></div></main>` + bar();
+  },
+  '/direct/inbox/': () => `<main id="inbox"><a data-spa id="chat" href="/direct/t/1/">Ana</a></main>`,
+  '/direct/t/1/': () => `<main id="thread" style="height:600px;overflow:auto"><div style="height:900px"><div role="button" id="msg"><div>Use the app</div></div><div id="msg2">Sponsored</div><a data-spa id="dmreel" href="/reels/XYZ/">reel</a><div role="button" id="card">reel card</div></div></main>`,
+  '/reel/XYZ/': () => `<main id="onereel"><video style="width:100%;height:70vh" muted></video></main>` + bar(),
+  '/reels/': () => `<main id="REELSFEED">endless</main>`, '/explore/': () => `<main id="EXPLORE"></main>` + bar(),
+  '/explore/search/': () => `<main id="search"><input></main>` + bar(),
+  '/notifications/': () => `<main id="notif">n</main>` + bar(), '/me/': () => `<main id="me">me</main>` + bar(), '/ana/': () => `<main id="ana-profile">ana</main>` + bar(),
+};
+function render() {
+  const r = document.getElementById('root'); r.replaceChildren($((views[location.pathname] || (() => `<main id="other">${location.pathname}</main>`))()));
+  if (location.pathname === '/') {
+    setTimeout(() => { const l = document.getElementById('lateAd-label'); if (l) l.append('Sponsored'); }, 200);
+    if (localStorage.dropQuery) setTimeout(() => { if (location.pathname === '/') history.replaceState(null, '', '/'); }, 150);
+    if (localStorage.prompt) setTimeout(() => document.body.append($('<div role="dialog" id="prompt"><p>See this in the app</p><button><div>Use the app</div></button><button id="notnow">Not now</button></div>')), 100);
+    if (localStorage.end) setTimeout(() => document.getElementById('feed').append($('<div id="endmark"><div><span>Suggested posts</span></div></div>'), $(post('zed')), $('<div id="loader">loading</div>')), 250);
+  }
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#notnow')) document.getElementById('prompt').remove();
+  if (e.target.closest('#card')) document.body.append($('<div class="player" id="player"><video></video><video></video><video></video><div id="comments" style="position:fixed;bottom:0;height:120px;width:100%;overflow-y:auto;background:#fff;z-index:10"><div style="height:600px" id="clist">c</div></div></div>'));
+  const a = e.target.closest('a[data-spa]'); if (!a) return; e.preventDefault(); history.pushState(null, '', a.getAttribute('href')); render();
+});
+document.addEventListener('touchmove', () => { window.__playerMoved++; });
+addEventListener('popstate', render); render();
+</script></body></html>
