@@ -1,0 +1,14 @@
+name: Check against the real Instagram site
+on:
+  workflow_dispatch:
+  push:
+    branches: [friends-only]
+    paths: [friends-only.user.js, "tests/live_check.py", ".github/workflows/live-check.yml"]
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install playwright && playwright install --with-deps chromium webkit
+      - run: python3 tests/live_check.py

@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main, friends-only]
+    paths: ["app/**", "android/**", friends-only.user.js, ".github/workflows/build.yml", "tests/android_smoke.sh"]
+concurrency: { group: build, cancel-in-progress: true }
 permissions:
   contents: write
 env:
@@ -87,7 +89,6 @@ jobs:
 
   publish:
     needs: [iphone, android]
-    if: always() && (needs.iphone.result == 'success' || needs.android.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
