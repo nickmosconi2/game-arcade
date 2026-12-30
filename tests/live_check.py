@@ -1,54 +1,17 @@
-"""Loads the real Instagram phone site, signed out, and reports how the filter does on it.
-   python3 tests/live_check.py     (pip install playwright && playwright install chromium webkit)"""
-import json, pathlib, sys
+import json, pathlib
 from playwright.sync_api import sync_playwright
 SCRIPT = (pathlib.Path(__file__).parent.parent / "friends-only.user.js").read_text()
-IG = "https://www.instagram.com"
-
-PROBE = r"""() => {
-  const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 };
-  const d = e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return `${e.tagName.toLowerCase()}${e.getAttribute('role') ? '[role=' + e.getAttribute('role') + ']' : ''}${e.hasAttribute('data-fo-hide') ? '[HIDDEN]' : ''} ${c.position} ${c.display} ${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}` };
-  const chain = e => { const o = []; for (let n = e; n && n !== document.documentElement && o.length < 14; n = n.parentElement) o.push(d(n)); return o };
-  const low = [...document.querySelectorAll('a[href],[role=button],button,[role=link]')].filter(e => vis(e) && e.getBoundingClientRect().top > innerHeight - 110);
-  const open = [...document.querySelectorAll('*')].filter(e => !e.childElementCount && /^(open instagram|open app|use the app)$/i.test((e.textContent || '').trim()));
-  const style = document.getElementById('friends-only');
-  return { url: location.href, view: innerWidth + 'x' + innerHeight, title: document.title,
-    script: !!window.__friendsOnly, styleRules: style ? (style.sheet ? style.sheet.cssRules.length : 'blocked') : 'none', adopted: document.adoptedStyleSheets.length,
-    hidden: [...document.querySelectorAll('[data-fo-hide]')].map(d).slice(0, 8),
-    allLinks: [...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href')).slice(0, 40),
-    bottom: low.map(e => ({ href: e.getAttribute('href'), label: e.getAttribute('aria-label') || (e.querySelector('[aria-label]') || { getAttribute: () => '' }).getAttribute('aria-label') || e.textContent.trim().slice(0, 30), chain: chain(e) })),
-    openButton: open.map(e => ({ text: e.textContent.trim(), chain: chain(e).slice(0, 6), href: (e.closest('a') || { getAttribute: () => null }).getAttribute('href') })) };
-}"""
-
-def note(title, data):
-    text = data if isinstance(data, str) else json.dumps(data, indent=1)
-    print(f"\n== {title}\n{text}")
-    print(f"::notice title={title}::" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
-
+SPY = """window.__log=[]; { const M = window.MutationObserver; window.MutationObserver = class extends M { constructor(cb) { super((r, o) => { window.__calls = (window.__calls||0)+1; try { return cb(r, o) } catch (e) { if (__log.length < 8) __log.push(String(e && e.stack || e).slice(0, 500)); throw e } }) } } }
+addEventListener('error', e => { if (__log.length < 8) __log.push('error: ' + e.message + ' ' + e.filename + ':' + e.lineno) }, true);"""
+def note(t, d):
+    s = json.dumps(d, indent=1); print(s); print(f"::notice title={t}::" + s.replace("%", "%25").replace("\n", "%0A"))
 with sync_playwright() as pw:
-    for engine, device in (("chromium", "Pixel 7"), ("webkit", "iPhone 14 Pro")):
-        for filtered in (False, True):
-            b = getattr(pw, engine).launch()
-            c = b.new_context(**pw.devices[device], locale="en-US")
-            if filtered:
-                c.add_init_script("window.__friendsOnlyApp = true")
-                c.add_init_script(SCRIPT)
-            p = c.new_page()
-            errors, codes = [], []
-            p.on("pageerror", lambda e: errors.append(str(e)[:300]))
-            p.on("response", lambda r: codes.append(f"{r.status} {r.url[:90]}") if r.request.resource_type == "document" else None)
-            try:
-                p.goto(IG + "/?variant=following", wait_until="domcontentloaded", timeout=45000)
-                p.wait_for_timeout(9000)
-                r = p.evaluate(PROBE)
-            except Exception as e:
-                r = {"failed": str(e)[:400]}
-            r["pages"], r["errors"] = codes[:], errors[:5]
-            note(f"{device} {'filtered' if filtered else 'plain'}", r)
-            if filtered:
-                codes.clear()
-                for path in ("/direct/inbox/", "/accounts/login/"):
-                    try: p.goto(IG + path, wait_until="domcontentloaded", timeout=45000); p.wait_for_timeout(3000)
-                    except Exception as e: codes.append(f"{path}: {str(e)[:120]}")
-                note(f"{device} sign-in pages", {"pages": codes, "now": p.url, "boxes": p.locator("input").count()})
-            b.close()
+    b = pw.chromium.launch(); c = b.new_context(**pw.devices["Pixel 7"], locale="en-US")
+    c.add_init_script(SPY); c.add_init_script("window.__friendsOnlyApp = true"); c.add_init_script(SCRIPT.replace("function start() {", "function start() { __log.push('start root=' + !!root() + ' ready=' + document.readyState);").replace("function onChanges(changes) {", "function onChanges(changes) { window.__mine = (window.__mine||0)+1;"))
+    p = c.new_page(); con = []; p.on("console", lambda m: con.append(m.text[:200]) if m.type == "error" else None); p.on("pageerror", lambda e: con.append("PE " + str(e)[:300]))
+    p.goto("https://www.instagram.com/?variant=following", wait_until="domcontentloaded"); p.wait_for_timeout(8000)
+    a = p.evaluate("({log: __log, calls: window.__calls, mine: window.__mine, home: document.documentElement.hasAttribute('data-fo-home'), attrs: document.documentElement.getAttributeNames(), hidden: document.querySelectorAll('[data-fo-hide]').length, toggle: String(Element.prototype.toggleAttribute).slice(0,80), closest: String(Element.prototype.closest).slice(0,60)})")
+    p.evaluate("document.body.insertAdjacentHTML('beforeend', '<button id=fo-test><div>Use the app</div></button>')"); p.wait_for_timeout(600)
+    a["testHidden"] = p.evaluate("document.getElementById('fo-test').outerHTML"); a["mine2"] = p.evaluate("window.__mine")
+    a["btn"] = p.evaluate("[...document.querySelectorAll('button')].map(b => b.outerHTML.slice(0, 700)).slice(0, 2)")
+    a["console"] = con[:8]; note("debug", a); b.close()
