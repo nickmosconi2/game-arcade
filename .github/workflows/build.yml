@@ -101,4 +101,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "friends-only-$GITHUB_RUN_NUMBER" apps/* --target "$GITHUB_SHA" --title "Friends Only, build $GITHUB_RUN_NUMBER" --notes "Pixel: download FriendsOnly.apk. iPhone: download FriendsOnly.ipa on a computer and install it with Sideloadly. The steps are in the README. The screenshots are from the automatic launch test, before anyone signs in."
+        run: |
+          gh release create "friends-only-$GITHUB_RUN_NUMBER" apps/* --target "$GITHUB_SHA" \
+            --title "Friends Only, build $GITHUB_RUN_NUMBER" \
+            --notes "Pixel: download FriendsOnly.apk. iPhone: download FriendsOnly.ipa on a computer and install it with Sideloadly. The steps are in the README. The screenshots are from the automatic launch test, before anyone signs in."
